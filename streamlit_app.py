@@ -144,6 +144,31 @@ div.app-footer {
 """
 st.markdown(global_css, unsafe_allow_html=True)
 
+# ====================== V3.0 移动端响应式增强 ======================
+st.markdown("""
+<style>
+.block-container{max-width:1180px;padding:2rem clamp(0.65rem,3vw,2rem) 3rem!important}
+.app-h1{font-size:clamp(1.8rem,5vw,3.5rem)!important;line-height:1.15}
+.app-subtitle{font-size:clamp(.95rem,2.4vw,1.35rem)!important;line-height:1.5;margin:12px auto 28px!important}
+div.app-card{padding:clamp(1rem,3vw,2rem)!important;border-radius:20px}
+[data-testid="stPlotlyChart"],[data-testid="stImage"]{max-width:100%;overflow:hidden}
+iframe{max-width:100%;border:0!important}
+@media(max-width:700px){
+ .block-container{padding:1rem .65rem 2rem!important}
+ [data-testid="stHorizontalBlock"]{flex-wrap:wrap;gap:.55rem!important}
+ [data-testid="column"]{min-width:calc(50% - .5rem)!important;flex:1 1 calc(50% - .5rem)!important}
+ .app-h1{letter-spacing:-.04em}
+ .app-card{margin-bottom:16px}
+ [data-testid="stExpander"] details summary{font-size:1rem!important}
+ .stButton>button{min-height:44px;font-size:15px}
+}
+@media(max-width:420px){
+ [data-testid="column"]{min-width:100%!important;flex:1 1 100%!important}
+}
+</style>
+""", unsafe_allow_html=True)
+
+
 # ========== 页面大标题｜苹果官网同款排版 ==========
 st.markdown("""
 <div class="app-h1">帕金森DBS神经动力学仿真平台</div>
@@ -165,7 +190,7 @@ st.markdown('</div>', unsafe_allow_html=True)
 # ========== 【版本+更新日志卡片】 ==========
 st.markdown('<div class="app-card">', unsafe_allow_html=True)
 with st.expander("📋 版本信息 & 更新日志", expanded=False):
-    st.markdown("**当前版本：V2.0｜Apple极简UI｜更新日期：2026.11.11**")
+    st.markdown("**当前版本：V3.0｜移动端游戏中心｜更新日期：2026.12.24**")
     st.markdown("""
     - [2026.11.11] V2.0：UI 侧边栏紧凑化；三工况改为 Tab 展示；弹球游戏修复无限弹并新增关卡；新增黄金矿工游戏
     - [2026.10.20] V1.7：重构Apple官网简约风格；移除所有横杠与粗侧边色条；优化卡片悬浮交互
@@ -326,7 +351,8 @@ def run_simulation(config, neuron_param, conn, pd_mode=False, dbs_on=False):
             a, b, c, d, v_peak = p["a"], p["b"], p["c"], p["d"], p["v_peak"]
             I_total = I_bias[nuc] + I_syn_exc[nuc] + I_syn_inh[nuc]
             if nuc == "STN" and dbs_on and t >= dbs_start_t:
-                phase = (t - dbs_start_t) % dbs_period_ms
+                safe_start = max(0.0, dbs_start_t)
+                phase = (t - safe_start) % dbs_period_ms
                 if phase < dbs_pw: I_total = I_total + dbs_amp
             dv = 0.04 * v[nuc] ** 2 + 5 * v[nuc] + 140 - u[nuc] + I_total
             v[nuc] += dv * dt
@@ -366,7 +392,7 @@ def plot_lfp(ax, t, lfp, title=""):
 
 
 def plot_stft(ax, t, lfp, fs, title=""):
-    f, t_stft, Zxx = signal.stft(lfp, fs=fs, nperseg=2048, noverlap=1792)
+    f, t_stft, Zxx = signal.stft(lfp, fs=fs, nperseg=512, noverlap=384)
     im = ax.pcolormesh(t_stft * 1000, f, np.abs(Zxx), shading='gouraud', cmap="jet")
     ax.set_ylim(0, 60);
     ax.set_xlabel("时间 (ms)");
@@ -376,7 +402,7 @@ def plot_stft(ax, t, lfp, fs, title=""):
     return im
 
 
-@st.cache_data(max_entries=2)
+@st.cache_data(max_entries=1, show_spinner=False)
 def run_all_three_conditions(cfg):
     fs = 1000.0 / cfg["dt"];
     n = cfg["n_per_nuc"]
@@ -396,7 +422,7 @@ df = None
 
 # ---------------------- 侧边栏：紧凑参数面板 ----------------------
 def param_row(key, label, widget_fn):
-    c1, c2 = st.columns([5, 1])
+    c1, c2 = st.columns([4, 1])
     with c1:
         st.markdown(f"**{label}**")
         st.caption(param_info[key]["brief"])
@@ -454,7 +480,7 @@ if mode == "基底节环路网络仿真":
             tab1, tab2, tab3 = st.tabs(["🟢 正常", "🔴 PD 患病", "🔵 PD + DBS"])
             for tab, res, tag in [(tab1, res_norm, "正常"), (tab2, res_pd, "PD患病"), (tab3, res_pddbs, "PD+DBS刺激")]:
                 with tab:
-                    fig, axes = plt.subplots(1, 3, figsize=(16, 4))
+                    fig, axes = plt.subplots(1, 3, figsize=(18, 4.5))
                     plot_raster(axes[0], res["t"], res["spike"]["GPi"], title=f"{tag} GPi 放电栅格图")
                     plot_lfp(axes[1], res["t"], res["lfp"]["GPi"], title=f"{tag} GPi LFP")
                     plot_stft(axes[2], res["t"], res["lfp"]["GPi"], fs=fs, title=f"{tag} GPi 时频图")
@@ -505,9 +531,9 @@ with st.expander("🎮 休闲窗口 | 2048", expanded=False):
     game_html_2048 = """
 <!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <style>
-*{box-sizing:border-box}body{margin:0;padding:5px}.game-container{width:340px;margin:10px auto;font-family:Arial}
+*{box-sizing:border-box}body{margin:0;padding:5px}.game-container{width:min(100%,360px);margin:10px auto;font-family:Arial}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:#bbada0;padding:8px;border-radius:6px}
-.cell{width:70px;height:70px;background:#cdc1b4;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:bold;color:#776e65}
+.cell{aspect-ratio:1;width:100%;min-width:0;background:#cdc1b4;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:clamp(18px,5vw,24px);font-weight:bold;color:#776e65}
 .t2{background:#eee4da}.t4{background:#ede0c8}.t8{background:#f2b179;color:#fff}.t16{background:#f59563;color:#fff}
 .t32{background:#f67c5f;color:#fff}.t64{background:#f65e3b;color:#fff}.t128{background:#edcf72;color:#fff;font-size:20px}
 .t256{background:#edcc61;color:#fff;font-size:20px}.t512{background:#edc850;color:#fff;font-size:20px}.t1024{background:#edc53f;color:#fff;font-size:18px}.t2048{background:#edc22e;color:#fff;font-size:18px}
@@ -516,12 +542,12 @@ with st.expander("🎮 休闲窗口 | 2048", expanded=False):
 <div class="game-container"><div class="grid" id="grid"></div><p id="tip" style="text-align:center;font-size:20px">分数：0</p>
 <div class="control"><div><button class="btn" onclick="move('up')">↑</button></div><div><button class="btn" onclick="move('left')">←</button><button class="btn" onclick="move('down')">↓</button><button class="btn" onclick="move('right')">→</button></div></div></div>
 <script>
-const gridEl=document.getElementById("grid"),tipEl=document.getElementById("tip");let grid=Array(4).fill().map(()=>Array(4).fill(0)),score=0;
+const gridEl=document.getElementById("grid"),tipEl=document.getElementById("tip");let grid=Array(4).fill().map(()=>Array(4).fill(0)),score=0,ended=false;
 function randEmpty(){let arr=[];for(let i=0;i<4;i++)for(let j=0;j<4;j++)if(grid[i][j]===0)arr.push([i,j]);if(!arr.length)return null;return arr[Math.floor(Math.random()*arr.length)];}
 function addBlock(){let p=randEmpty();if(p)grid[p[0]][p[1]]=Math.random()>0.1?2:4;}
-function render(){gridEl.innerHTML="";for(let i=0;i<4;i++)for(let j=0;j<4;j++){let v=grid[i][j],d=document.createElement("div");d.className="cell "+(v?"t"+v:"");d.innerText=v||"";gridEl.appendChild(d);}tipEl.innerText="分数："+score;}
+function render(){gridEl.innerHTML="";for(let i=0;i<4;i++)for(let j=0;j<4;j++){let v=grid[i][j],d=document.createElement("div");d.className="cell "+(v?"t"+v:"");d.innerText=v||"";gridEl.appendChild(d);}tipEl.innerText="分数："+score+(ended?" · 游戏结束，点击页面刷新重开":"");}
 function slide(row){let a=row.filter(x=>x!==0);for(let i=0;i<a.length-1;i++)if(a[i]==a[i+1]){a[i]*=2;score+=a[i];a.splice(i+1,1);}while(a.length<4)a.push(0);return a;}
-function move(dir){let old=JSON.stringify(grid);if(dir=="left")for(let i=0;i<4;i++)grid[i]=slide(grid[i]);if(dir=="right")for(let i=0;i<4;i++)grid[i]=slide(grid[i].reverse()).reverse();if(dir=="up")for(let j=0;j<4;j++){let c=[grid[0][j],grid[1][j],grid[2][j],grid[3][j]];c=slide(c);for(let i=0;i<4;i++)grid[i][j]=c[i];}if(dir=="down")for(let j=0;j<4;j++){let c=[grid[0][j],grid[1][j],grid[2][j],grid[3][j]];c=slide(c.reverse()).reverse();for(let i=0;i<4;i++)grid[i][j]=c[i];}if(JSON.stringify(grid)!==old)addBlock();render();}
+function move(dir){if(ended)return;let old=JSON.stringify(grid);if(dir=="left")for(let i=0;i<4;i++)grid[i]=slide(grid[i]);if(dir=="right")for(let i=0;i<4;i++)grid[i]=slide(grid[i].reverse()).reverse();if(dir=="up")for(let j=0;j<4;j++){let c=[grid[0][j],grid[1][j],grid[2][j],grid[3][j]];c=slide(c);for(let i=0;i<4;i++)grid[i][j]=c[i];}if(dir=="down")for(let j=0;j<4;j++){let c=[grid[0][j],grid[1][j],grid[2][j],grid[3][j]];c=slide(c.reverse()).reverse();for(let i=0;i<4;i++)grid[i][j]=c[i];}if(JSON.stringify(grid)!==old)addBlock();if(grid.some(r=>r.includes(2048))){ended=true;tipEl.innerText="🎉 达成 2048！";}else if(!grid.flat().includes(0)&&!grid.some((r,i)=>r.some((v,j)=>v===r[j+1]||(grid[i+1]&&v===grid[i+1][j])))){ended=true;}render();}
 document.onkeydown=e=>{if(e.key.includes("Arrow")){e.preventDefault();move(e.key.replace("Arrow","").toLowerCase());}}
 addBlock();addBlock();render();
 </script></body></html>
@@ -539,7 +565,7 @@ with st.expander("✈️ 休闲窗口 | 极简 3D 飞机大战", expanded=False)
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <style>
 body { margin: 0; padding: 0; overflow: hidden; background-color: #050510; font-family: -apple-system, sans-serif; }
-#game-container { width: 100%; height: 560px; position: relative; touch-action: none; }
+#game-container { width: 100%; height: 65vh; position: relative; touch-action: none; }
 #ui-layer {
     position: absolute; top: 20px; left: 20px; right: 20px;
     display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; z-index: 5;
@@ -864,7 +890,7 @@ function animate() {
         const now = Date.now();
         if (now - lastShootTime > 150) { shoot(); lastShootTime = now; }
 
-        if (!isBossActive && !isAlertActive && score >= 80) {
+        if (!isBossActive && !isAlertActive && score >= 160) {
             isAlertActive = true; alertBox.style.display = 'block';
         }
         if (isAlertActive && !isBossActive) {
@@ -969,8 +995,8 @@ with st.expander("🎮 休闲窗口 | 黄金矿工", expanded=False):
 <!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <style>
 *{box-sizing:border-box}body{margin:0;padding:8px;font-family:-apple-system,BlinkMacSystemFont,Arial;background:#fdfaf6}
-.box{width:600px;margin:0 auto;text-align:center}
-canvas{background:#f4ebd9;border-radius:12px;display:block;margin:0 auto;box-shadow:0 8px 24px rgba(0,0,0,0.08);border:1px solid #e0d4c0}
+.box{width:min(100%,600px);margin:0 auto;text-align:center}
+canvas{width:100%;height:auto;aspect-ratio:5/3;background:#f4ebd9;border-radius:12px;display:block;margin:0 auto;box-shadow:0 8px 24px rgba(0,0,0,0.08);border:1px solid #e0d4c0}
 .ctrl{margin-top:16px}
 button{width:120px;height:46px;font-size:16px;border:none;border-radius:10px;background:#007aff;color:#fff;font-weight:600;cursor:pointer;box-shadow:0 4px 12px rgba(0,122,255,0.25);transition:0.2s}
 button:active{transform:translateY(2px);box-shadow:none}
@@ -1731,7 +1757,7 @@ function animate() {
 
             const dir = new THREE.Vector3().subVectors(player.position, enemy.position).normalize();
             const distToPlayer = enemy.position.distanceTo(player.position);
-            
+
             if (distToPlayer > 15) {
                 const nextPos = enemy.position.clone().add(dir.multiplyScalar(enemy.userData.speed));
                 if (!checkWallCollision(nextPos, 1.5)) {
@@ -1761,7 +1787,7 @@ function animate() {
         });
 
         const bulletSpeed = 0.35;
-        
+
         for (let i = bullets.length - 1; i >= 0; i--) {
             let b = bullets[i];
             b.position.x += b.userData.dx * bulletSpeed;
@@ -1829,6 +1855,95 @@ animate();
 </html>
 """
     html(game_html_tank, height=560)
+
+
+# ====================== V3.0 手机竖屏游戏中心 ======================
+with st.expander("🕹️ V3.0 游戏中心｜新增 6 款触屏小游戏", expanded=False):
+    st.markdown("**手机竖屏优先设计** · 选择游戏后使用屏幕按钮或触摸画布操作。")
+    game_center_html = r"""
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#101827,#172b46);font-family:system-ui,-apple-system,sans-serif;color:#f8fafc;padding:12px}
+.wrap{max-width:520px;margin:auto}.head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+h2{font-size:20px;margin:0}.score{background:#ffffff18;padding:8px 12px;border-radius:14px;font-weight:700}
+select,button{border:0;border-radius:13px;padding:12px;background:#263b59;color:white;font-size:15px}
+select{width:100%;margin-bottom:10px;background:#263b59}
+.stage{background:#0b1220;border:1px solid #ffffff20;border-radius:20px;padding:10px;box-shadow:0 12px 30px #0005}
+canvas{display:block;width:100%;height:auto;aspect-ratio:1/1;touch-action:none;border-radius:12px;background:#101b2c}
+.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.controls button{min-height:52px;font-size:20px;background:#29466c;touch-action: manipulation}
+.controls button:active,.action:active{background:#347bd1;transform:scale(.97)}
+.action{width:100%;margin-top:9px;background:#0879e8;font-weight:700}
+.note{font-size:12px;color:#b8c6d9;text-align:center;margin:10px 0 2px}
+.ttt{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:340px;margin:25px auto}
+.ttt button{aspect-ratio:1;font-size:42px;background:#223a5b}
+.memory{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:20px auto;max-width:380px}
+.memory button{aspect-ratio:1;font-size:clamp(20px,7vw,32px);padding:4px;background:#29466c}
+.hidden{display:none!important}
+</style></head><body><div class="wrap">
+<div class="head"><h2>🎮 迷你街机</h2><div class="score" id="score">得分 0</div></div>
+<select id="game">
+<option value="snake">🐍 贪吃蛇</option><option value="tetris">🧱 俄罗斯方块</option>
+<option value="breakout">🧱 打砖块</option><option value="flappy">🐤 飞翔小鸟</option>
+<option value="memory">🧠 记忆翻牌</option><option value="ttt">⭕ 井字棋</option>
+</select>
+<div class="stage"><canvas id="cv" width="360" height="360"></canvas>
+<div id="memory" class="memory hidden"></div><div id="ttt" class="ttt hidden"></div>
+<div class="controls" id="pad"><button data-k="left">←</button><button data-k="up">↑</button><button data-k="right">→</button><button data-k="down">↓</button><button data-k="action">●</button><button data-k="pause">Ⅱ</button></div>
+<button class="action" id="restart">重新开始</button></div>
+<div class="note" id="note">方向按钮或滑动控制蛇移动，吃到食物得分。</div>
+</div>
+<script>
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),sel=document.getElementById('game'),scoreEl=document.getElementById('score'),note=document.getElementById('note'),pad=document.getElementById('pad'),mem=document.getElementById('memory'),ttt=document.getElementById('ttt');
+let game='snake',score=0,over=false,paused=false,loopId=0,tick=0;
+const setScore=n=>{score=n;scoreEl.textContent='得分 '+n};
+const rand=n=>Math.floor(Math.random()*n);
+function showGame(){game=sel.value;cv.classList.toggle('hidden',game==='memory'||game==='ttt');mem.classList.toggle('hidden',game!=='memory');ttt.classList.toggle('hidden',game!=='ttt');pad.classList.toggle('hidden',game==='memory'||game==='ttt');restart()}
+sel.onchange=showGame;
+function text(s){note.textContent=s}
+function restart(){cancelAnimationFrame(loopId);setScore(0);over=false;paused=false;tick=0;
+if(game==='snake'){snake=[{x:8,y:8},{x:7,y:8},{x:6,y:8}];dir={x:1,y:0};food={x:14,y:8};text('方向键或滑动控制；吃食物加分，撞墙或撞到自己结束。')}
+if(game==='tetris'){board=Array.from({length:20},()=>Array(10).fill(0));newPiece();text('← → 移动，↓ 加速下落，● 旋转。')}
+if(game==='breakout'){paddle=150;ball={x:180,y:280,dx:2.5,dy:-3};bricks=Array.from({length:5},(_,r)=>Array.from({length:7},(_,c)=>({x:13+c*48,y:35+r*24,on:true})));text('左右按钮或触摸画布移动挡板，清除所有砖块。')}
+if(game==='flappy'){bird={x:85,y:170,vy:0};pipes=[];frame=0;text('点击画布或 ● 起飞，穿过管道得分。')}
+if(game==='memory'){cards=['🍎','🚀','🐱','🌈','⚽','🎵','🍀','🦋', '🍎','🚀','🐱','🌈','⚽','🎵','🍀','🦋'].sort(()=>Math.random()-.5);opened=[];matched=[];mem.innerHTML='';cards.forEach((v,i)=>{let b=document.createElement('button');b.textContent='?';b.onclick=()=>flip(i,b);mem.appendChild(b)});text('翻开两张卡片，找到全部 8 对。')}
+if(game==='ttt'){cells=Array(9).fill('');turn='X';ttt.innerHTML='';cells.forEach((_,i)=>{let b=document.createElement('button');b.textContent='';b.onclick=()=>playTTT(i,b);ttt.appendChild(b)});text('你执 X，电脑执 O。先连成一线获胜。')}
+if(game!=='memory'&&game!=='ttt')draw();if(['snake','tetris','breakout','flappy'].includes(game))animate()}
+let snake,dir,food,board,piece,paddle,ball,bricks,bird,pipes,frame,cards,opened,matched,cells,turn;
+const shapes=[[[1,1,1,1]],[[1,1],[1,1]],[[0,1,0],[1,1,1]],[[1,0,0],[1,1,1]],[[0,0,1],[1,1,1]],[[1,1,0],[0,1,1]],[[0,1,1],[1,1,0]]];
+function newPiece(){let sh=shapes[rand(shapes.length)];piece={shape:sh.map(r=>r.slice()),x:3,y:0};if(collide(piece.x,piece.y,piece.shape)){over=true;text('游戏结束，点击重新开始。')}}
+function collide(x,y,sh){return sh.some((r,dy)=>r.some((v,dx)=>v&&(x+dx<0||x+dx>=10||y+dy>=20||(y+dy>=0&&board[y+dy][x+dx]))))}
+function rotate(){let a=piece.shape;let b=a[0].map((_,i)=>a.map(r=>r[i]).reverse());if(!collide(piece.x,piece.y,b))piece.shape=b}
+function draw(){ctx.clearRect(0,0,360,360);ctx.fillStyle='#101b2c';ctx.fillRect(0,0,360,360);
+if(game==='snake'){ctx.fillStyle='#fb7185';ctx.fillRect(food.x*20,food.y*20,18,18);snake.forEach((p,i)=>{ctx.fillStyle=i?'#38bdf8':'#a3e635';ctx.fillRect(p.x*20+1,p.y*20+1,18,18)})}
+if(game==='tetris'){board.forEach((r,y)=>r.forEach((v,x)=>{if(v){ctx.fillStyle='#38bdf8';ctx.fillRect(x*36+1,y*18+1,34,16)}}));if(piece)piece.shape.forEach((r,y)=>r.forEach((v,x)=>{if(v){ctx.fillStyle='#fbbf24';ctx.fillRect((piece.x+x)*36+1,(piece.y+y)*18+1,34,16)}}))}
+if(game==='breakout'){ctx.fillStyle='#38bdf8';bricks.forEach(row=>row.forEach(b=>{if(b.on){ctx.fillStyle=['#fb7185','#fbbf24','#a3e635','#38bdf8','#c084fc'][Math.floor(b.y/24-1)];ctx.fillRect(b.x,b.y,42,15)}}));ctx.fillStyle='#fff';ctx.fillRect(paddle,330,60,10);ctx.beginPath();ctx.arc(ball.x,ball.y,7,0,Math.PI*2);ctx.fill()}
+if(game==='flappy'){ctx.fillStyle='#a3e635';ctx.beginPath();ctx.arc(bird.x,bird.y,11,0,Math.PI*2);ctx.fill();ctx.fillStyle='#38bdf8';pipes.forEach(p=>{ctx.fillRect(p.x,0,42,p.gapY-58);ctx.fillRect(p.x,p.gapY+58,42,360)})}
+if(over){ctx.fillStyle='#0009';ctx.fillRect(0,145,360,70);ctx.fillStyle='white';ctx.font='bold 22px sans-serif';ctx.textAlign='center';ctx.fillText('游戏结束 · 重新开始',180,188)}}
+function animate(){loopId=requestAnimationFrame(animate);if(paused||over)return;tick++;
+if(game==='snake'&&tick%8===0){let h={x:snake[0].x+dir.x,y:snake[0].y+dir.y};if(h.x<0||h.x>=18||h.y<0||h.y>=18||snake.some(p=>p.x===h.x&&p.y===h.y)){over=true}else{snake.unshift(h);if(h.x===food.x&&h.y===food.y){setScore(score+10);food={x:rand(18),y:rand(18)}}else snake.pop()}}
+if(game==='tetris'&&tick%28===0){if(!collide(piece.x,piece.y+1,piece.shape))piece.y++;else{piece.shape.forEach((r,y)=>r.forEach((v,x)=>{if(v&&piece.y+y>=0)board[piece.y+y][piece.x+x]=1}));let n=board.filter(r=>r.every(Boolean)).length;board=board.filter(r=>!r.every(Boolean));while(board.length<20)board.unshift(Array(10).fill(0));setScore(score+n*n*100);newPiece()}} 
+if(game==='breakout'){ball.x+=ball.dx;ball.y+=ball.dy;if(ball.x<7||ball.x>353)ball.dx*=-1;if(ball.y<7)ball.dy*=-1;if(ball.y>320&&ball.x>paddle&&ball.x<paddle+60)ball.dy=-Math.abs(ball.dy);if(ball.y>360)over=true;bricks.forEach(row=>row.forEach(b=>{if(b.on&&ball.x>b.x&&ball.x<b.x+42&&ball.y>b.y&&ball.y<b.y+15){b.on=false;ball.dy*=-1;setScore(score+10)}}));if(bricks.flat().every(b=>!b.on)){setScore(score+100);over=true;text('🎉 全部清除！点击重新开始。')}}
+if(game==='flappy'){frame++;bird.vy+=.22;bird.y+=bird.vy;if(frame%95===0)pipes.push({x:370,gapY:85+rand(170),passed:false});pipes.forEach(p=>{p.x-=2.2;if(bird.x+9>p.x&&bird.x-9<p.x+42&&(bird.y<p.gapY-58||bird.y>p.gapY+58))over=true;if(!p.passed&&p.x+42<bird.x){p.passed=true;setScore(score+1)}});pipes=pipes.filter(p=>p.x>-50);if(bird.y<0||bird.y>360)over=true}
+draw()}
+function action(k){if(game==='snake'){let d={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]}[k];if(d&&!(d[0]===-dir.x&&d[1]===-dir.y))dir={x:d[0],y:d[1]}}
+if(game==='tetris'){if(k==='left'&&!collide(piece.x-1,piece.y,piece.shape))piece.x--;if(k==='right'&&!collide(piece.x+1,piece.y,piece.shape))piece.x++;if(k==='down'&&!collide(piece.x,piece.y+1,piece.shape))piece.y++;if(k==='action')rotate()}
+if(game==='breakout'){if(k==='left')paddle=Math.max(0,paddle-24);if(k==='right')paddle=Math.min(300,paddle+24)}
+if(game==='flappy'&&k==='action'){bird.vy=-4.5}
+if(k==='pause'){paused=!paused;text(paused?'已暂停，再按Ⅱ继续。':'继续游戏。')}
+draw()}
+pad.querySelectorAll('button').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();action(b.dataset.k)})});
+cv.addEventListener('pointerdown',e=>{let r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*360;if(game==='flappy')action('action');if(game==='breakout')paddle=Math.max(0,Math.min(300,x-30));if(game==='snake'){let dx=x-180,dy=(e.clientY-r.top)/r.height*360-180;action(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'))}});
+let sx=0,sy=0;cv.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});cv.addEventListener('touchend',e=>{let dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(game==='snake'&&Math.max(Math.abs(dx),Math.abs(dy))>15)action(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'));if(game==='breakout')paddle=Math.max(0,Math.min(300,(e.changedTouches[0].clientX-cv.getBoundingClientRect().left)/cv.getBoundingClientRect().width*360-30));if(game==='flappy')action('action')},{passive:true});
+document.getElementById('restart').onclick=restart;
+function flip(i,b){if(matched.includes(i)||opened.some(o=>o.i===i)||opened.length===2)return;b.textContent=cards[i];opened.push({i,b});if(opened.length===2){if(cards[opened[0].i]===cards[opened[1].i]){matched.push(...opened.map(o=>o.i));setScore(score+20);opened=[];if(matched.length===16)text('🎉 全部配对成功！')}else setTimeout(()=>{opened.forEach(o=>o.b.textContent='?');opened=[]},650)}}
+function playTTT(i,b){if(cells[i]||!cells.includes('')||turn!=='X')return;cells[i]='X';b.textContent='X';b.style.color='#7dd3fc';if(checkWin('X')){text('🎉 你赢了！');return}if(!cells.includes('')){text('平局！');return}turn='O';let opts=cells.map((v,j)=>v?null:j).filter(v=>v!==null);let j=opts[rand(opts.length)];cells[j]='O';ttt.children[j].textContent='O';ttt.children[j].style.color='#fda4af';if(checkWin('O'))text('电脑获胜，再来一局吧。');else if(!cells.includes(''))text('平局！');else turn='X'}
+function checkWin(v){return [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]].some(a=>a.every(i=>cells[i]===v))}
+showGame();
+</script></body></html>
+"""
+    html(game_center_html, height=650, scrolling=False)
 
 # ---------------------- 底部卡片署名 ----------------------
 st.markdown('<div class="app-footer">', unsafe_allow_html=True)
